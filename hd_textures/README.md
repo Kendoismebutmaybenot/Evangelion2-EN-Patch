@@ -22,12 +22,12 @@ You need the English ISO (the original Japanese one works too, but the font is o
    ```
    python hd_textures/build_pack.py game_EN_HD.iso 2x_AniScale2_Omni_i16_40K.pth "<PCSX2 folder>/textures/SLPS-25299/replacements"
    ```
-5. Turn it on in PCSX2: right-click the game, Properties, Graphics. Set Internal Resolution to 5x (for a 4K screen) and tick Load Textures under Texture Replacement. Or save this as `<PCSX2 folder>/gamesettings/<name from step 3>`:
+5. Turn it on in PCSX2: right-click the game, Properties, Graphics. Set Internal Resolution to 5x (for a 4K screen) and tick Load Textures under Texture Replacement. Untick Asynchronous Texture Loading: with it on, PCSX2 2.8.2 sometimes lost the graphics device while the game started (3 of 10 starts, none of 17 with it off). Or save this as `<PCSX2 folder>/gamesettings/<name from step 3>`:
    ```
    [EmuCore/GS]
    upscale_multiplier = 5
    LoadTextureReplacements = true
-   LoadTextureReplacementsAsync = true
+   LoadTextureReplacementsAsync = false
    ```
 
 Memory card saves carry over. Save states made with another ISO do not.
