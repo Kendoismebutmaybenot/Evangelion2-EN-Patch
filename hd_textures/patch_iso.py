@@ -14,7 +14,11 @@ The game itself looks and plays the same. Only the main program changes, in two 
    clears that image and its palette and draws all characters English text uses in a fixed order when a font is loaded, so the
    image is constant. They keep a use count of 0, so the game can still reuse their cells for other characters.
 
-The new code replaces the sceGs debug dump at 0x18b758, which nothing in the program or its overlays calls."""
+The new code replaces the sceGs debug dump at 0x18b758, which nothing in the program or its overlays calls.
+
+Two files for PCSX2 are saved next to the new ISO: a settings file (.ini) and a patch (.pnach). The patch turns off a filter for old TVs:
+the game draws every finished frame three times, one line up, one line down and in place, the last one half transparent. At a high
+resolution that shows as double edges, most of all on text. FUN_001427b0 has the draw list; the patch makes the last copy opaque."""
 import shutil
 import struct
 import sys
@@ -25,6 +29,7 @@ import iso_patch  # noqa: E402
 
 ELF = '/SLPS_252.99'
 FONT_CAVE, CLAMP_CAVE, SEND_CAVE, CAVE_END = 0x18b758, 0x18b958, 0x18ba00, 0x18b758 + 1784
+FILTER = 0x1d8f00           # colour and opacity (0x40 = half) of the last copy. The list for the other field is made from this one, 0x260 further
 REG = dict(zero=0, v0=2, v1=3, a0=4, a1=5, a2=6, s0=16, s1=17, s2=18, s3=19, s4=20, sp=29)
 
 # first and last code of each run of characters (ASCII, then Shift-JIS), in the order they are drawn
@@ -139,12 +144,29 @@ def patch_elf(elf):
     put(0x10b00c, 0xfe020040, 0)
     put(0x10c1bc, jal(0x10a070), j(SEND_CAVE))
     put(0x116008, 0x1000000c, j(FONT_CAVE))
+    put(FILTER, 0x40808080, 0x40808080)             # only a check: this one is changed by the PCSX2 patch
     clamp, send = (struct.pack('<%dI' % len(c), *c) for c in (clamp_code(), send_code()))
     for va, code, end in ((FONT_CAVE, font_code(), CLAMP_CAVE), (CLAMP_CAVE, clamp, SEND_CAVE), (SEND_CAVE, send, CAVE_END)):
         assert va + len(code) <= end
         o = va - 0x100000 + 0x1000
         d[o:o + len(code)] = code
     return bytes(d)
+
+
+SETTINGS = """[EmuCore/GS]
+Renderer = 14
+upscale_multiplier = 6
+LoadTextureReplacements = true
+LoadTextureReplacementsAsync = false
+
+[Patches]
+Enable = Sharp Picture
+"""
+PATCH = """gametitle=Shinseiki Evangelions 2 (SLPS-25299), HD ISO
+
+[Sharp Picture]
+description=Turns off the TV flicker filter, which draws faint copies of the picture one line up and one line down.
+"""
 
 
 def main():
@@ -165,7 +187,10 @@ def main():
     crc = 0
     for w in struct.unpack('<%dI' % (len(elf) // 4), elf[:len(elf) // 4 * 4]):
         crc ^= w
-    print('done:', dst, '\nPCSX2 settings file: SLPS-25299_%08X.ini' % crc)
+    name = 'SLPS-25299_%08X' % crc
+    dst.with_name(name + '.ini').write_text(SETTINGS)
+    dst.with_name(name + '.pnach').write_text(PATCH + ''.join('patch=1,EE,%08X,word,80808080\n' % a for a in (FILTER, FILTER + 0x260)))
+    print('done:', dst, '\nPCSX2 files next to it: %s.ini and %s.pnach' % (name, name))
 
 
 if __name__ == '__main__':

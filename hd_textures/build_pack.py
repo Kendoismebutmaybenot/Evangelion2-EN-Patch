@@ -1,9 +1,10 @@
 """Build the 2x texture pack for the HD ISO from your own game.
 
-  python build_pack.py <hd.iso> <2x model.pth> <PCSX2 textures folder>/SLPS-25299/replacements [--only TEXT]
+  python build_pack.py <hd.iso> <2x model.pth> <PCSX2 textures folder>/SLPS-25299/replacements [--font ZenOldMincho-Bold.ttf] [--only TEXT]
 
 Reads every texture from the ISO, enlarges it once with the model and saves it under the name PCSX2 looks for. Run it again after an
-interruption: finished textures are skipped. --only limits it to files whose path contains TEXT, for example --only TITLE."""
+interruption: finished textures are skipped. --font is the font for dialogue. --only limits it to files whose path contains
+TEXT, for example --only TITLE."""
 import argparse
 import hashlib
 import os
@@ -166,13 +167,16 @@ def main():
     p.add_argument('iso')
     p.add_argument('model')
     p.add_argument('out', type=Path)
+    p.add_argument('--font', help='serif font for dialogue text')
     p.add_argument('--only', default='')
     o = p.parse_args()
+    if o.font and not Path(o.font).exists():
+        raise SystemExit('font not found: %s' % o.font)
     o.out.mkdir(parents=True, exist_ok=True)
     print('reading the ISO ...')
     textures, fonts = read_iso(o.iso, o.only)
     for f in fonts:
-        name, img = font.replacement(f)
+        name, img = font.replacement(f, o.font)
         save(o.out / (name + '.png'), img)
     print(len(textures), 'textures and', len(fonts), 'fonts')
     model = Model(o.model)
